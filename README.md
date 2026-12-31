@@ -105,10 +105,10 @@ This package is in beta and is licensed under the [MIT License](LICENSE). You ma
 
 The operator profile combines Core + UI; API integration is optional. UI and Core are part of the free SeviaFlow edition.
 
-Install the beta with Composer:
+For the beta.2 release, install the matching published packages with Composer (once tagged):
 
 ```bash
-composer require seviaflow/core:^0.1@beta seviaflow/ui:^0.1@beta
+composer require seviaflow/core:^0.1.0-beta.2 seviaflow/ui:^0.1.0-beta.2
 ```
 
 The beta stability flag must be declared in the host root for both free
@@ -121,7 +121,7 @@ For local development against a Core checkout, register a temporary path reposit
 
 ```bash
 composer validate --strict
-composer config repositories.seviaflow-core '{"type":"path","url":"../core","options":{"symlink":true,"versions":{"seviaflow/core":"0.1.x-dev"}}}'
+composer config repositories.seviaflow-core '{"type":"path","url":"../core","options":{"symlink":true,"versions":{"seviaflow/core":"0.1.0-beta.2"}}}'
 composer update
 composer check
 npm ci
