@@ -108,8 +108,12 @@ The operator profile combines Core + UI; API integration is optional. UI and Cor
 Install the beta with Composer:
 
 ```bash
-composer require seviaflow/ui:^0.1@beta
+composer require seviaflow/core:^0.1@beta seviaflow/ui:^0.1@beta
 ```
+
+The beta stability flag must be declared in the host root for both free
+packages. Composer ignores stability flags declared only in dependency manifests;
+the command above retains the host’s normal stable dependency policy.
 
 ## Local Checks
 
