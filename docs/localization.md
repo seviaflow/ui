@@ -65,8 +65,11 @@ the link URL prompt. Browser-native `beforeunload` dialog text is controlled by
 the browser and cannot be replaced by the package.
 
 Previously published views remain usable with the new bundle: missing message
-attributes fall back to the previous English messages. Full Polish JavaScript
-messages require the updated views as well as the updated compiled bundle.
+attributes fall back to the nearest declared HTML language (`pl`, including
+regional variants, or English for other/unknown languages). This fallback
+covers the five runtime messages; fully localized controls and host-specific
+message overrides still require the updated views. No browser-language guessing
+or source-string rewriting is used.
 
 ## Compatibility and removing SeviaConsent's PolishPanel
 
@@ -87,8 +90,12 @@ installing a release (or an explicitly pinned commit) containing this patch:
    overrides use the package views directly.
 3. Publish the updated assets and invalidate the application's asset/CDN cache:
    `php artisan vendor:publish --tag=seviaflow-ui-assets --force`.
-   Remove the host's JavaScript source-string replacement for the leave prompt;
-   retain its normal asset cache-busting strategy.
+   Disable the host's JavaScript source-string replacement **and** any Composer
+   post-autoload hook that applies it, then repeat Composer installation and
+   asset publication. Retain the host's normal asset cache-busting strategy.
+   Compare SHA-256 of the installed package bundle, published bundle and
+   decoded HTTP response; do not treat a successful build or unchanged URL as
+   proof that the browser received the new bytes.
 4. Remove the `PolishPanel::register()` call, Blade source-preparation hook and
    render-time translation wrappers. Preserve any desired SeviaConsent branding
    or resource-specific descriptions as ordinary host view data/composers,
