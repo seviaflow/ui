@@ -415,3 +415,16 @@ it('invalid hasMany relation fails clearly', function (): void {
     expect(fn () => pest_test_case()->get('/admin/resources/show-users-invalid-orders/'.$user->getKey()))
         ->toThrow(InvalidArgumentException::class, 'must be an instance');
 });
+
+it('creates a related record when Livewire replaces the entire modal values array', function (): void {
+    $user = ShowUser::query()->create(['name' => 'Bundled relation parent', 'email' => 'bundled-relation@example.test']);
+    $show = Livewire::test(ResourceShow::class, ['resource' => 'show-users-with-orders-manage', 'record' => $user->getKey()])
+        ->call('openHasManyCreateModal', 'orders');
+    $values = $show->instance()->relationModalValues;
+    $values['number'] = 'ORD-BUNDLED';
+    $values['status'] = 'paid';
+    $show->set('relationModalValues', $values)
+        ->call('saveRelationModal')
+        ->assertSee('Related record created successfully.');
+    expect(ShowOrder::query()->where('show_user_id', $user->getKey())->where('number', 'ORD-BUNDLED')->firstOrFail()->status)->toBe('paid');
+});
