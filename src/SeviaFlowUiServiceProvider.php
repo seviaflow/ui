@@ -34,6 +34,14 @@ use SeviaFlow\Ui\Dashboard\Widgets\WidgetCache;
 use SeviaFlow\Ui\Fields\FieldRendererRegistry;
 use SeviaFlow\Ui\Http\Middleware\AdminAuthenticate;
 use SeviaFlow\Ui\Http\Middleware\AdminRedirectIfAuthenticated;
+use SeviaFlow\Ui\Livewire\AdminUserIndex;
+use SeviaFlow\Ui\Livewire\AdminUserRolesForm;
+use SeviaFlow\Ui\Livewire\Dashboard as DashboardComponent;
+use SeviaFlow\Ui\Livewire\ResourceForm;
+use SeviaFlow\Ui\Livewire\ResourceIndex;
+use SeviaFlow\Ui\Livewire\ResourceShow;
+use SeviaFlow\Ui\Livewire\RoleForm;
+use SeviaFlow\Ui\Livewire\RoleIndex;
 use SeviaFlow\Ui\Navigation\NavigationContributor;
 use SeviaFlow\Ui\Navigation\NavigationMetadataCache;
 use SeviaFlow\Ui\Navigation\NavigationMetadataResolver;
@@ -87,6 +95,22 @@ final class SeviaFlowUiServiceProvider extends ServiceProvider
         $this->loadRoutesFrom(__DIR__.'/../routes/web.php');
         $this->registerMiddlewareAliases();
         if (class_exists(Livewire::class)) {
+            // Full-page package components mount by class, then hydrate on a
+            // different HTTP request by their wire name. Livewire 3 does not
+            // discover components outside the host namespace automatically.
+            // Keep the existing generated package names explicit and stable.
+            foreach ([
+                'sevia-flow.ui.livewire.admin-user-index' => AdminUserIndex::class,
+                'sevia-flow.ui.livewire.admin-user-roles-form' => AdminUserRolesForm::class,
+                'sevia-flow.ui.livewire.dashboard' => DashboardComponent::class,
+                'sevia-flow.ui.livewire.resource-form' => ResourceForm::class,
+                'sevia-flow.ui.livewire.resource-index' => ResourceIndex::class,
+                'sevia-flow.ui.livewire.resource-show' => ResourceShow::class,
+                'sevia-flow.ui.livewire.role-form' => RoleForm::class,
+                'sevia-flow.ui.livewire.role-index' => RoleIndex::class,
+            ] as $wireName => $component) {
+                Livewire::component($wireName, $component);
+            }
             Livewire::addPersistentMiddleware(AdminAuthenticate::class);
         }
 
