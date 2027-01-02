@@ -4,6 +4,12 @@ declare(strict_types=1);
 
 use Illuminate\Support\Facades\Gate;
 use Livewire\Livewire;
+use SeviaFlow\Core\Resources\Fields\NumberField;
+use SeviaFlow\Core\Resources\Fields\TextField;
+use SeviaFlow\Core\Resources\Form;
+use SeviaFlow\Core\Resources\Relations\HasManyRelation;
+use SeviaFlow\Core\Resources\ResourceRegistry;
+use SeviaFlow\Core\Resources\Table;
 use SeviaFlow\Ui\Livewire\ResourceShow;
 
 require __DIR__.'/../Support/ResourceShowSetup.php';
@@ -427,4 +433,72 @@ it('creates a related record when Livewire replaces the entire modal values arra
         ->call('saveRelationModal')
         ->assertSee('Related record created successfully.');
     expect(ShowOrder::query()->where('show_user_id', $user->getKey())->where('number', 'ORD-BUNDLED')->firstOrFail()->status)->toBe('paid');
+});
+
+final class BoundOrderResource extends SeviaFlow\Core\Resources\Resource
+{
+    protected static string $model = ShowOrder::class;
+
+    public static function table(Table $table): Table
+    {
+        return ShowOrderResource::table($table);
+    }
+
+    public static function form(Form $form): Form
+    {
+        return $form->fields([
+            TextField::make('number')->required(),
+            TextField::make('status')->required(),
+            NumberField::make('show_user_id')->label('Parent ID')->required(),
+        ]);
+    }
+}
+
+final class BoundOrderParentResource extends SeviaFlow\Core\Resources\Resource
+{
+    protected static string $model = ShowUser::class;
+
+    public static function table(Table $table): Table
+    {
+        return ShowUserResource::table($table);
+    }
+
+    public static function form(Form $form): Form
+    {
+        return ShowUserResource::form($form);
+    }
+
+    public static function relations(): array
+    {
+        return [HasManyRelation::make('orders')
+            ->resource(BoundOrderResource::class)->allowCreate()->allowEdit()];
+    }
+}
+
+it('binds a child to the relation parent without exposing or trusting its foreign key', function (): void {
+    config()->set('seviaflow.resources', array_merge(config('seviaflow.resources'), ['bound-parents' => BoundOrderParentResource::class, 'bound-orders' => BoundOrderResource::class]));
+    app()->forgetInstance(ResourceRegistry::class);
+    $parent = ShowUser::query()->create(['name' => 'Bound parent', 'email' => 'bound@example.test']);
+    $other = ShowUser::query()->create(['name' => 'Other parent', 'email' => 'other@example.test']);
+    pest_test_case()->get('/admin/resources/bound-orders/create')->assertOk()->assertSee('Parent ID');
+    $show = Livewire::test(ResourceShow::class, ['resource' => 'bound-parents', 'record' => $parent->getKey()])
+        ->call('openHasManyCreateModal', 'orders')
+        ->assertSet('relationModalMode', 'create')
+        ->assertDontSee('Parent ID')
+        ->set('relationModalValues.show_user_id', $other->getKey())
+        ->set('relationModalValues.number', 'BOUND-ORDER')
+        ->set('relationModalValues.status', 'new')
+        ->call('saveRelationModal')
+        ->assertHasNoErrors();
+    $order = ShowOrder::query()->where('number', 'BOUND-ORDER')->firstOrFail();
+    expect((int) $order->show_user_id)->toBe((int) $parent->getKey());
+
+    $show->call('openHasManyEditModal', 'orders', $order->getKey())
+        ->assertDontSee('Parent ID')
+        ->set('relationModalValues.show_user_id', $other->getKey())
+        ->set('relationModalValues.status', 'paid')
+        ->call('saveRelationModal')
+        ->assertHasNoErrors();
+    expect((int) $order->fresh()?->show_user_id)->toBe((int) $parent->getKey())
+        ->and($order->fresh()?->status)->toBe('paid');
 });
