@@ -1917,7 +1917,21 @@ final class ResourceShow extends Component
      */
     private function relationModalFields(HasOneRelation|HasManyRelation|MorphOneRelation|MorphManyRelation $relation, ResourceContext $context): array
     {
-        return $this->relationModalFormHandler()->relationModalFields($relation, $context);
+        $relationship = $relation instanceof HasOneRelation || $relation instanceof MorphOneRelation
+            ? $this->hasOneRelationship($relation)
+            : $this->hasManyRelationship($relation);
+
+        // The parent is determined by the relationship, never by a child form.
+        // Exclude the bound columns from both rendering and persistence.
+        $boundFields = [$relationship->getForeignKeyName()];
+        if ($relationship instanceof MorphOne || $relationship instanceof MorphMany) {
+            $boundFields[] = $relationship->getMorphType();
+        }
+
+        return array_values(array_filter(
+            $this->relationModalFormHandler()->relationModalFields($relation, $context),
+            static fn (Field $field): bool => ! in_array($field->name(), $boundFields, true),
+        ));
     }
 
     /**
