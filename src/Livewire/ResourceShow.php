@@ -59,6 +59,7 @@ use SeviaFlow\Core\Resources\Section;
 use SeviaFlow\Core\Resources\Table;
 use SeviaFlow\Core\Support\SensitiveDataPolicy;
 use SeviaFlow\Ui\Fields\FieldRendererRegistry;
+use SeviaFlow\Ui\Fields\FieldValueChanges;
 use SeviaFlow\Ui\Fields\SelectChoiceState;
 use SeviaFlow\Ui\Index\TableUrlFactory;
 use SeviaFlow\Ui\Show\Actions\ShowActionResolver;
@@ -745,7 +746,28 @@ final class ResourceShow extends Component
         $this->resetErrorBag();
     }
 
-    public function updatedRelationModalValues(mixed $value, string $fieldPath): void
+    /** @var array<string, mixed> */
+    private array $relationModalValuesBeforeRootUpdate = [];
+
+    /** @var array<string, mixed> */
+    private array $relationInlineCreateValuesBeforeRootUpdate = [];
+
+    public function updatingRelationModalValues(mixed $value, ?string $fieldPath = null): void
+    {
+        if ($fieldPath === null || $fieldPath === '') {
+            $this->relationModalValuesBeforeRootUpdate = $this->relationModalValues;
+        }
+    }
+
+    public function updatedRelationModalValues(mixed $value, ?string $fieldPath = null): void
+    {
+        foreach (FieldValueChanges::paths($fieldPath, $this->relationModalValuesBeforeRootUpdate, $this->relationModalValues) as $path) {
+            $this->applyRelationModalValueChange($path);
+        }
+        $this->relationModalValuesBeforeRootUpdate = [];
+    }
+
+    private function applyRelationModalValueChange(string $fieldPath): void
     {
         $changedField = str_starts_with($fieldPath, 'relationModalValues.')
             ? substr($fieldPath, strlen('relationModalValues.'))
@@ -781,9 +803,19 @@ final class ResourceShow extends Component
         }
     }
 
-    public function updatedRelationInlineCreateValues(mixed $value, string $fieldPath): void
+    public function updatingRelationInlineCreateValues(mixed $value, ?string $fieldPath = null): void
     {
-        $this->markRelationInlineCreateFieldPresent($fieldPath);
+        if ($fieldPath === null || $fieldPath === '') {
+            $this->relationInlineCreateValuesBeforeRootUpdate = $this->relationInlineCreateValues;
+        }
+    }
+
+    public function updatedRelationInlineCreateValues(mixed $value, ?string $fieldPath = null): void
+    {
+        foreach (FieldValueChanges::paths($fieldPath, $this->relationInlineCreateValuesBeforeRootUpdate, $this->relationInlineCreateValues) as $path) {
+            $this->markRelationInlineCreateFieldPresent($path);
+        }
+        $this->relationInlineCreateValuesBeforeRootUpdate = [];
     }
 
     public function selectRelationModalBelongsToOption(string $fieldName, int|string $value): void

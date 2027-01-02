@@ -42,6 +42,7 @@ use SeviaFlow\Core\Resources\ResourceRegistry;
 use SeviaFlow\Core\Resources\ResourceScopedQuery;
 use SeviaFlow\Core\Resources\Section;
 use SeviaFlow\Core\Resources\Tab;
+use SeviaFlow\Ui\Fields\FieldValueChanges;
 use SeviaFlow\Ui\Fields\SelectChoiceState;
 use SeviaFlow\Ui\Index\TableUrlFactory;
 
@@ -369,7 +370,29 @@ final class ResourceForm extends Component
         $this->statusMessage = __('seviaflow-ui::panel.record_refreshed_local_changes_were_discarded');
     }
 
-    public function updatedFieldValues(mixed $value, string $fieldPath): void
+    /** @var array<string, mixed> */
+    private array $fieldValuesBeforeRootUpdate = [];
+
+    /** @var array<string, mixed> */
+    private array $inlineCreateValuesBeforeRootUpdate = [];
+
+    public function updatingFieldValues(mixed $value, ?string $fieldPath = null): void
+    {
+        if ($fieldPath === null || $fieldPath === '') {
+            $this->fieldValuesBeforeRootUpdate = $this->fieldValues;
+        }
+    }
+
+    public function updatedFieldValues(mixed $value, ?string $fieldPath = null): void
+    {
+        foreach (FieldValueChanges::paths($fieldPath, $this->fieldValuesBeforeRootUpdate, $this->fieldValues) as $path) {
+            $this->applyFieldValueChange($path);
+        }
+        $this->fieldValuesBeforeRootUpdate = [];
+        $this->refreshDirtyState();
+    }
+
+    private function applyFieldValueChange(string $fieldPath): void
     {
         $changedField = str_starts_with($fieldPath, 'fieldValues.')
             ? substr($fieldPath, strlen('fieldValues.'))
@@ -411,13 +434,22 @@ final class ResourceForm extends Component
             }
         }
 
-        $this->refreshDirtyState();
     }
 
-    public function updatedInlineCreateValues(mixed $value, string $fieldPath): void
+    public function updatingInlineCreateValues(mixed $value, ?string $fieldPath = null): void
     {
-        $this->markInlineCreateFieldPresent($fieldPath);
-        $this->inlineCreateValues = (new SelectChoiceState)->prune($this->inlineCreateState()['fields'], $this->inlineCreateValues, $fieldPath, ResourceContext::Create);
+        if ($fieldPath === null || $fieldPath === '') {
+            $this->inlineCreateValuesBeforeRootUpdate = $this->inlineCreateValues;
+        }
+    }
+
+    public function updatedInlineCreateValues(mixed $value, ?string $fieldPath = null): void
+    {
+        foreach (FieldValueChanges::paths($fieldPath, $this->inlineCreateValuesBeforeRootUpdate, $this->inlineCreateValues) as $path) {
+            $this->markInlineCreateFieldPresent($path);
+            $this->inlineCreateValues = (new SelectChoiceState)->prune($this->inlineCreateState()['fields'], $this->inlineCreateValues, $path, ResourceContext::Create);
+        }
+        $this->inlineCreateValuesBeforeRootUpdate = [];
         $this->refreshDirtyState();
     }
 

@@ -368,3 +368,31 @@ it('hidden readonly and disabled datetime and time fields are not persisted when
         ->and((string) $user->opening_time)->toBe('09:00')
         ->and($user->name)->toBe('Schedule Context Persist Updated');
 });
+
+it('accepts a whole form update without marking untouched placeholders present', function (): void {
+    $form = Livewire::test(ResourceForm::class, ['resource' => 'presence-form-users']);
+    $values = $form->instance()->fieldValues;
+    $values['name'] = 'Bundled root values';
+    $form->set('fieldValues', $values)
+        ->assertSet('isDirty', true)
+        ->call('save')
+        ->assertHasNoErrors();
+    expect(FormUser::query()->where('name', 'Bundled root values')->firstOrFail()->default_status)
+        ->toBe('database-default');
+});
+
+it('preserves omitted fields and accepts explicitly changed null values in a bundled edit', function (): void {
+    $record = FormUser::query()->create(['name' => 'Bundle edit', 'default_status' => 'keep']);
+    $form = Livewire::test(ResourceForm::class, ['resource' => 'presence-form-users', 'record' => $record->getKey()]);
+    $values = $form->instance()->fieldValues;
+    $values['name'] = 'Bundle edit changed';
+    unset($values['default_status']);
+    $form->set('fieldValues', $values)->call('save')->assertHasNoErrors();
+    expect($record->fresh()?->default_status)->toBe('keep');
+
+    $form = Livewire::test(ResourceForm::class, ['resource' => 'presence-form-users', 'record' => $record->getKey()]);
+    $values = $form->instance()->fieldValues;
+    $values['default_status'] = null;
+    $form->set('fieldValues', $values)->call('save')->assertHasNoErrors();
+    expect($record->fresh()?->default_status)->toBeNull();
+});

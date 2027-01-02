@@ -338,3 +338,14 @@ final class BelongsToFormAuthUser extends AuthenticatableUser
 
     protected $guarded = [];
 }
+
+it('creates an inline record from bundled whole values', function (): void {
+    $form = Livewire::test(ResourceForm::class, ['resource' => 'belongs-to-inline-users'])
+        ->call('beginInlineCreate', 'company_id');
+    $values = $form->instance()->inlineCreateValues;
+    $values['name'] = 'Bundled Inline Co';
+    $values['email'] = 'bundled-inline@example.test';
+    $form->set('inlineCreateValues', $values)->call('saveInlineCreate')->assertHasNoErrors();
+    expect(BelongsToFormCompany::query()->where('name', 'Bundled Inline Co')->firstOrFail()->email)
+        ->toBe('bundled-inline@example.test');
+});
